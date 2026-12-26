@@ -4,6 +4,10 @@ All notable project changes are recorded here. Contract version entries are chec
 
 ## [Unreleased] — Milestone 1
 
+- Fixed catalog compilation so a resolved transition duration cannot shrink later SFX timeline bounds, and continuous-speech policy now reads the words-contract `speaker` field.
+- Privacy scanning now matches distinctive machine hostnames as whole tokens and ignores generic runner names such as `cursor`.
+- Dry-run and transcribe now raise typed failures when preflight finds no audio stream.
+
 - Bumped catalog=1.2.0 with measured SFX sample rate, peak, and content fingerprint fields; added the local SFX index command.
 - Added capabilities=1.0.0 as an empty-by-default, VQ-gated allowlist; bumped compile_report=2.1.0 to record catalog-item outcomes and gain adjustments.
 - Bumped edl=2.0.0 for optional catalog-key effect selections and compiler-owned SFX gain; the EDL contains no gain values, plugin IDs, or parameters.
