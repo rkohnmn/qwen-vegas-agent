@@ -210,7 +210,10 @@ def run_dry_run(
         )
         write_json(root / "run_manifest.json", manifest)
         raise DryRunError(str(error)) from None
-    timeline = build_timeline(probe, source_hash_before, max_seconds=max_seconds)
+    try:
+        timeline = build_timeline(probe, source_hash_before, max_seconds=max_seconds)
+    except ValueError as error:
+        raise DryRunError(str(error)) from None
     timeline_issues = [*validate("timeline", timeline), *check_timeline(timeline)]
     if timeline_issues:
         raise DryRunError("generated timeline failed contract validation")

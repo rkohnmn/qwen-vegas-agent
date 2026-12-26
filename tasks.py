@@ -438,6 +438,33 @@ def task_revisit_check() -> int:
     return 0
 
 
+_GENERIC_HOSTNAMES = {
+    "localhost",
+    "cursor",
+    "ubuntu",
+    "debian",
+    "fedora",
+    "windows",
+    "linux",
+    "github",
+    "runner",
+    "docker",
+    "python",
+    "codespace",
+    "codespaces",
+}
+
+
+def _hostname_is_distinctive(hostname: str) -> bool:
+    """Return whether a hostname is specific enough to treat as a privacy leak."""
+    if len(hostname) < 5 or hostname in _GENERIC_HOSTNAMES:
+        return False
+    return (
+        any(character.isdigit() or character in ".-" for character in hostname)
+        or len(hostname) >= 12
+    )
+
+
 def _privacy_scan() -> list[str]:
     """Scan tracked and unignored working files without echoing sensitive matches."""
     try:
@@ -488,6 +515,11 @@ def _privacy_scan() -> list[str]:
         collect_media_names(local_value)
 
     hostname = socket.gethostname().casefold().strip()
+    hostname_pattern = (
+        re.compile(rf"(?<![a-z0-9._-]){re.escape(hostname)}(?![a-z0-9._-])")
+        if _hostname_is_distinctive(hostname)
+        else None
+    )
     text_suffixes = {
         ".bat",
         ".cfg",
@@ -521,7 +553,7 @@ def _privacy_scan() -> list[str]:
         reason = None
         if user_path_pattern.search(content):
             reason = "absolute user path"
-        elif hostname and len(hostname) >= 5 and hostname in lowered:
+        elif hostname_pattern is not None and hostname_pattern.search(lowered):
             reason = "machine hostname"
         elif any(name in lowered for name in sensitive_names):
             reason = "local video basename"

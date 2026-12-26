@@ -82,3 +82,44 @@ def test_atomic_json_replaces_state_and_leaves_no_temporary_files(tmp_path: Path
     _atomic_json(state, {"version": 2})
     assert json.loads(state.read_text(encoding="utf-8")) == {"version": 2}
     assert list(tmp_path.iterdir()) == [state]
+
+
+def test_privacy_scan_ignores_generic_hostname_that_matches_source_identifiers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import tasks
+
+    monkeypatch.setattr(tasks.socket, "gethostname", lambda: "cursor")
+    failures = tasks._privacy_scan()
+    assert not any("machine hostname" in item for item in failures)
+
+
+def test_privacy_scan_flags_distinctive_hostname_as_a_whole_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import subprocess
+
+    import tasks
+
+    leak = tasks.ROOT / ".pytest-temp-hostname" / "notes.md"
+    leak.parent.mkdir(parents=True, exist_ok=True)
+    leak.write_text("rendered on desk-lab-42 overnight\n", encoding="utf-8")
+    relative = leak.relative_to(tasks.ROOT)
+
+    real_run = subprocess.run
+
+    def fake_run(arguments: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        if arguments[:2] == ["git", "ls-files"]:
+            return subprocess.CompletedProcess(arguments, 0, f"{relative.as_posix()}\n", "")
+        return real_run(arguments, **kwargs)
+
+    monkeypatch.setattr(tasks.socket, "gethostname", lambda: "desk-lab-42")
+    monkeypatch.setattr(tasks.subprocess, "run", fake_run)
+    try:
+        failures = tasks._privacy_scan()
+    finally:
+        leak.unlink(missing_ok=True)
+        if leak.parent.name == ".pytest-temp-hostname":
+            leak.parent.rmdir()
+
+    assert any(item.endswith("contains a machine hostname") for item in failures)

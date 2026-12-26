@@ -143,8 +143,8 @@ def _continuous_cut(
     following = next((row for row in rows[last_index + 1 :] if isinstance(row, Mapping)), None)
     if not isinstance(previous, Mapping) or not isinstance(following, Mapping):
         return False
-    previous_speaker = previous.get("speaker_key")
-    following_speaker = following.get("speaker_key")
+    previous_speaker = previous.get("speaker")
+    following_speaker = following.get("speaker")
     try:
         gap_ms = (Fraction(str(following["start"])) - Fraction(str(previous["end"]))) * 1000
     except (KeyError, ValueError, TypeError, ZeroDivisionError):
@@ -415,7 +415,7 @@ def compile_catalog_items(
                 )
                 continue
             try:
-                duration_frames = resolved_transition_duration(entry, policy)
+                resolved_transition_duration(entry, policy)
             except ValueError:
                 reject(
                     item_id,

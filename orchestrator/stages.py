@@ -156,7 +156,10 @@ def run_transcribe(
             {"sha256_before": before, "sha256_after": hash_media_file(source)},
         )
         raise DryRunError(str(error)) from None
-    timeline = build_timeline(probe, before, max_seconds=max_seconds)
+    try:
+        timeline = build_timeline(probe, before, max_seconds=max_seconds)
+    except ValueError as error:
+        raise DryRunError(str(error)) from None
     if validate("timeline", timeline) or check_timeline(timeline):
         raise DryRunError("timeline failed contract validation")
     write_json(output / "timeline.json", timeline)

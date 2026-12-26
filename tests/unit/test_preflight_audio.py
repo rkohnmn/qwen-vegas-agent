@@ -315,3 +315,56 @@ def test_preflight_block_writes_current_run_manifest(
     )
     assert {item.name for item in manifest_paths[0].parent.iterdir()} == {"run_manifest.json"}
     assert source.read_bytes() == b"read-only source sentinel"
+
+
+def test_dry_run_and_transcribe_reject_video_without_audio_as_typed_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from orchestrator.stages import run_transcribe
+
+    source = tmp_path / "silent.mp4"
+    source.write_bytes(b"read-only source sentinel")
+    run_root = tmp_path / "runs"
+    cache_root = tmp_path / "cache"
+    monkeypatch.setattr(cli, "_load_settings", lambda: {"paths": {"cache": str(cache_root)}})
+    probe = preflight.MediaProbe(
+        container_names=("mov,mp4",),
+        duration=Fraction(2),
+        streams=(
+            preflight.StreamInfo(
+                index=0,
+                kind="video",
+                codec="h264",
+                profile=None,
+                duration=Fraction(2),
+                frame_rate=Fraction(24),
+                real_frame_rate=Fraction(24),
+                sample_rate=None,
+                channels=None,
+                channel_layout=None,
+                width=320,
+                height=240,
+            ),
+        ),
+        frame_rate=Fraction(24),
+        real_frame_rate=Fraction(24),
+        vfr_detected=False,
+        sampled_frame_timestamps=(Fraction(0), Fraction(1, 24), Fraction(1, 12)),
+        warnings=(preflight.MediaWarning(preflight.WarningCode.NO_AUDIO, "no audio stream"),),
+    )
+    monkeypatch.setattr(cli, "probe_media", lambda _source: probe)
+    monkeypatch.setattr("orchestrator.stages.probe_media", lambda _source: probe)
+    monkeypatch.setattr("orchestrator.stages.hash_media_file", lambda _source: "sha256:" + "a" * 64)
+    monkeypatch.setattr(cli, "hash_media_file", lambda _source: "sha256:" + "a" * 64)
+
+    with pytest.raises(cli.DryRunError, match="no audio stream"):
+        cli.run_dry_run(
+            source,
+            max_seconds=120,
+            planner_name="baseline",
+            output_root=run_root,
+            cache_root=cache_root,
+        )
+    with pytest.raises(cli.DryRunError, match="no audio stream"):
+        run_transcribe(source, max_seconds=120, output_root=run_root / "transcribe")
+    assert source.read_bytes() == b"read-only source sentinel"
